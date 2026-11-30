@@ -1,0 +1,7 @@
+build/
+__pycache__/
+*.pyc
+.cache/
+
+# The 84 MB render is a deliverable, not repo content — rebuild with ./build.sh
+output/*.mp4
