@@ -3,5 +3,5 @@ __pycache__/
 *.pyc
 .cache/
 
-# The 84 MB render is a deliverable, not repo content — rebuild with ./build.sh
-output/*.mp4
+# NOTE: the rendered MP4 is committed deliberately so it can be downloaded
+# straight from the PR. Rebuild from source any time with ./build.sh
