@@ -77,9 +77,15 @@ def _make_gradient(name: str, w: int, h: int) -> Image.Image:
 class Art:
     def __init__(self, name: str, zoom: float):
         path = os.path.join(ART_DIR, name)
-        if os.path.exists(path):
+        candidates = [path, path + ".jpg", path + ".png", path + ".jpeg"]
+        found = None
+        for c in candidates:
+            if os.path.exists(c):
+                found = c
+                break
+        if found:
             try:
-                im = Image.open(path).convert("RGB")
+                im = Image.open(found).convert("RGB")
             except Exception:
                 im = _make_gradient(name, 1400, 2400)
         else:
