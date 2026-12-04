@@ -1,206 +1,228 @@
 """
-Timeline for the Barbarik / Shyam vertical short.
+Timeline for the Jatayu vertical short (190.74s, 1080x1920, 30fps).
 
 Captions are grouped into sentences; each sentence's time window is allocated
-proportionally to Devanagari character count over the detected speech span, then
-snapped to the nearest real pause in the voiceover. Within a sentence, the
-caption lines split that window by the same weight, so text stays in sync with
-the spoken words without needing forced alignment.
+proportionally to Devanagari akshara weight over the detected speech span, then
+snapped to the nearest real pause in the voiceover.
 """
 
 W, H = 1080, 1920
 FPS = 30
-DURATION = 104.30
+DURATION = 190.7461
 
-# Bottom edge of the caption block. Keeps all text above the bottom 20% (1536px)
-# where YouTube Shorts puts the title / channel / action buttons.
 CAPTION_BOTTOM = 1490.0
 CAPTION_TOP_LIMIT = 470.0
 
-# ---------------------------------------------------------------- audio pauses
-# silence_end values = speech resumes here; silence_start = speech stops.
-# Pause midpoints are used as snapping candidates for caption boundaries.
+# Pauses detected via ffmpeg silencedetect noise=-30dB:d=0.35
 PAUSES = [
-    (1.1801, 1.5736), (6.0310, 6.8292), (10.5046, 11.2892), (14.7137, 15.4230),
-    (19.9846, 20.6190), (23.0615, 23.7337), (25.9111, 26.2015), (27.1654, 27.4926),
-    (28.2598, 29.0095), (34.3394, 35.1160), (35.9477, 36.5978), (39.1915, 39.6304),
-    (41.4444, 41.9327), (43.3722, 43.7205), (45.4054, 46.0010), (46.4431, 46.7236),
-    (47.6883, 48.4460), (52.2977, 52.9690), (54.8428, 55.2368), (59.5217, 60.2412),
-    (65.8161, 66.2773), (68.0519, 68.6051), (69.5084, 69.8283), (75.3980, 76.1275),
-    (84.4473, 84.9993), (85.4412, 85.8248), (86.4784, 87.2148), (89.3953, 90.0923),
-    (92.3051, 92.8727), (94.3757, 94.6803), (95.7921, 96.1832), (100.4536, 101.2810),
+    (1.1736, 1.5843), (5.2478, 5.9388), (8.6042, 9.0381), (12.6132, 13.2522),
+    (14.7833, 15.4867), (19.1133, 19.5741), (22.6054, 23.1828), (24.9309, 25.5674),
+    (27.5901, 28.1213), (30.3847, 30.9620), (32.7251, 33.1288), (35.0677, 35.6119),
+    (37.2864, 37.8481), (38.7218, 39.1718), (39.5792, 39.9800), (44.8881, 45.3399),
+    (47.6323, 48.2826), (50.3095, 50.8788), (55.7088, 56.2452), (58.4266, 58.9035),
+    (64.6205, 65.2077), (68.5398, 69.1240), (70.7148, 71.1837), (73.3682, 73.9418),
+    (78.1490, 78.6970), (80.2707, 80.8249), (82.8987, 83.4650), (85.2563, 85.7249),
+    (89.9114, 90.4768), (94.9024, 95.4316), (97.7958, 98.3347), (101.3502, 101.7699),
+    (103.2762, 103.8387), (111.0800, 111.6215), (114.3494, 114.9085), (117.1801, 117.6604),
+    (120.6780, 121.1191), (125.2491, 125.7965), (131.1772, 131.7564), (134.9879, 135.5743),
+    (143.3786, 143.9287), (146.9838, 147.4157), (150.0629, 150.5392), (156.3255, 156.8637),
+    (158.6337, 159.0761), (162.3984, 162.8371), (169.4148, 169.8628), (173.4547, 173.9768),
+    (176.3061, 176.7413), (180.1473, 180.6723), (183.8742, 184.4331), (185.4646, 186.1037),
 ]
-SPEECH_START = 1.5736
-SPEECH_END = 101.2810
-PAUSE_MIDS = [ (a + b) / 2.0 for a, b in PAUSES ]
 
-TAIL = 2.60      # silence after the last word (subscribe card lands here)
-LEAD = 0.55      # beat before the first word
+SPEECH_START = 0.35
+SPEECH_END = 185.4646
+PAUSE_MIDS = [(a + b) / 2.0 for a, b in PAUSES]
 
-# ------------------------------------------------------------------- sentences
-# Each sentence -> list of caption lines. "^" marks a word to highlight.
+TAIL = 4.6
+LEAD = 0.35
+
+# Each sentence -> list of caption lines. "^" marks saffron highlight.
 SENTENCES = [
-    # 1
     [("एक ऐसा ^योद्धा,", 1),
-     ("तीन ^बाणों से", 1),
-     ("^पूरी महाभारत", 1),
-     ("पलट सकती ^थी", 1)],
-    # 2
-    [("लेकिन ^युद्ध लड़ने", 2),
-     ("से ^पहले ही", 2),
-     ("अपना ^शीश दान", 2),
-     ("कर ^दिया", 2)],
-    # 3
-    [("बर्बरिक, ^भीम के", 3),
-     ("^पोते और", 3),
-     ("^घटोत्कच के", 3),
-     ("^पुत्र थे", 3)],
-    # 4
-    [("^माँ और शिव", 4),
-     ("के ^आशीर्वाद से", 4),
-     ("तीन ^अमोघ बाण", 4),
-     ("^मिले थे", 4)],
-    # 5
-    [("लेकिन ^बर्बरिक ने", 5),
-     ("एक ^नियम बना", 5),
-     ("रखा ^था...", 5)],
-    # 6
-    [("वे ^हमेशा उस", 6),
-     ("^पक्ष का साथ", 6),
-     ("देंगे जो", 6),
-     ("^हार रहा हो", 6),
-     ("या ^कमज़ोर हो", 6)],
-    # 7
-    [("युद्ध से ^पहले", 7),
-     ("^श्रीकृष्ण ने", 7),
-     ("एक ^साधारण ब्राह्मण", 7),
-     ("के रूप में", 7),
-     ("^परीक्षा ली", 7)],
-    # 8
-    [("^कृष्ण ने पूछा...", 8),
-     ("अगर तुम ^हमेशा", 8),
-     ("^हारने वाले का", 8),
-     ("साथ ^दोगे,", 8)],
-    # 9
-    [("तो एक ^पक्ष", 9),
-     ("^हारकर खत्म होगा,", 9),
-     ("फिर ^दूसरा कमज़ोर", 9),
-     ("^पड़ेगा और तुम", 9),
-     ("उसे भी ^समाप्त कर दोगे", 9)],
-    # 10
-    [("^अंत में", 10),
-     ("केवल ^तुम बचोगे", 10)],
-    # 11
-    [("यह सुनकर ^बर्बरिक को", 11),
-     ("अपनी ^प्रतिज्ञा का", 11),
-     ("^गहरा अर्थ", 11),
-     ("^समझ आया", 11)],
-    # 12
-    [("जब ^कृष्ण ने", 12),
-     ("उनसे ^दान माँगा,", 12)],
-    # 13
-    [("तो ^बर्बरिक ने", 13),
-     ("^बिना हिचकिचाए", 13),
-     ("अपना ^शीश काटकर", 13),
-     ("उन्हें ^अर्पित", 13),
-     ("कर ^दिया", 13)],
-    # 14
-    [("^श्रीकृष्ण ने उनके", 14),
-     ("इस ^त्याग से", 14),
-     ("^प्रसन्न होकर", 14),
-     ("उनका ^शीश एक", 14),
-     ("^ऊँची पहाड़ी पर", 14),
-     ("^रख दिया,", 14)],
-    # 15
-    [("ताकि वे ^पूरा", 15),
-     ("^युद्ध देख सकें...", 15)],
-    # 16
-    [("^और वरदान दिया", 16),
-     ("कि ^कलियुग में", 16),
-     ("वे ^'श्याम' के नाम", 16),
-     ("से ^पूजे जाएंगे", 16)],
-    # 17
-    [("और ^हारे हुए", 17),
-     ("लोगों का", 17),
-     ("^सहारा बनेंगे", 17)],
-    # 18
-    [("आज ^हमारी ज़िंदगी में", 18),
-     ("भी हम ^कई बार", 18),
-     ("अपनी ^ताकत, समय या", 18),
-     ("^भावनाएँ बिना सोचे", 18),
-     ("^लगा देते हैं...", 18),
-     ("और फिर ^थक जाते हैं", 18)],
-    # 19
-    [("इस कथा की", 19),
-     ("^सबसे बड़ी सीख", 19),
-     ("^क्या है?", 19)],
-    # 20
-    [("^असली ताकत", 20),
-     ("केवल ^जीतने में", 20),
-     ("^नहीं है...", 20),
-     ("बल्कि ^यह समझने", 20),
-     ("में है —", 20)],
-    # 21
-    [("कब ^रुकना है,", 21),
-     ("कब ^त्याग करना है,", 21),
-     ("और अपनी ^शक्ति", 21),
-     ("^किस सही दिशा", 21),
-     ("^में लगाना है", 21)],
-    # 22
-    [("ऐसी ^पौराणिक कहानियों", 22),
-     ("के लिए", 22),
-     ("^सब्सक्राइब करें", 22)],
+     ("जो जानता था", 1),
+     ("वह ^शत्रु को", 1),
+     ("हरा नहीं सकता...", 1)],
+    [("फिर भी जब", 2),
+     ("एक ^स्त्री को", 2),
+     ("संकट में देखा,", 2),
+     ("तो ^जान की परवाह", 2),
+     ("किए बिना लड़ पड़ा", 2)],
+    [("यह कहानी है", 3),
+     ("^जटायु की", 3)],
+    [("जब ^रावण", 4),
+     ("माता ^सीता का", 4),
+     ("हरण करके", 4),
+     ("लंका ले जा रहा था,", 4)],
+    [("तब ^सीता ने", 5),
+     ("आकाश में उड़ते", 5),
+     ("^जटायु को देखा", 5),
+     ("और सहायता के", 5),
+     ("लिए पुकारा", 5)],
+    [("^जटायु वृद्ध", 6),
+     ("हो चुके थे...", 6),
+     ("पंखों में पहले", 6),
+     ("जैसी ^शक्ति नहीं थी", 6)],
+    [("लेकिन ^सीता को", 7),
+     ("देखकर उनके भीतर", 7),
+     ("^साहस जाग उठा", 7)],
+    [("उन्होंने ^रावण का", 8),
+     ("रास्ता रोक लिया", 8)],
+    [("जटायु ने कहा—", 9),
+     ("^रावण, जिसे तुम", 9),
+     ("ले जा रहे हो,", 9),
+     ("वह ^अयोध्या के राजा", 9),
+     ("^श्रीराम की पत्नी हैं", 9)],
+    [("उन्हें छोड़ दो", 10),
+     ("और अपने ^विनाश को", 10),
+     ("मत बुलाओ", 10)],
+    [("पर ^रावण ने", 11),
+     ("उनकी बात", 11),
+     ("नहीं मानी", 11)],
+    [("तब एक ^वृद्ध पक्षी", 12),
+     ("और लंका के", 12),
+     ("^शक्तिशाली राजा में", 12),
+     ("युद्ध शुरू हुआ", 12)],
+    [("^जटायु ने पूरी", 13),
+     ("शक्ति लगा दी", 13),
+     ("रथ को रोका,", 13),
+     ("घोड़ों को घायल", 13),
+     ("किया, अस्त्र तोड़े", 13)],
+    [("कुछ समय के लिए", 14),
+     ("^रावण भी", 14),
+     ("कमज़ोर पड़ गया", 14)],
+    [("लेकिन ^जटायु बूढ़े थे", 15),
+     ("और रावण", 15),
+     ("^महाबली योद्धा", 15)],
+    [("अंत में रावण ने", 16),
+     ("तलवार उठाई", 16),
+     ("और ^जटायु के", 16),
+     ("पंख काट दिए", 16)],
+    [("^जटायु धरती पर", 17),
+     ("गिर पड़े", 17)],
+    [("रावण ^सीता को", 18),
+     ("लेकर चला गया...", 18),
+     ("पर जटायु ने", 18),
+     ("^हार नहीं मानी", 18)],
+    [("अंतिम ^साँसों तक", 19),
+     ("उन्होंने रक्षा की", 19),
+     ("कोशिश की", 19)],
+    [("कुछ समय बाद", 20),
+     ("^श्रीराम और लक्ष्मण", 20),
+     ("सीता की खोज में", 20),
+     ("वहाँ पहुँचे", 20)],
+    [("उन्होंने धरती पर", 21),
+     ("^घायल जटायु को", 21),
+     ("देखा", 21)],
+    [("^श्रीराम ने उन्हें", 22),
+     ("बाहों में उठाया", 22),
+     ("और पूछा—", 22),
+     ("^मेरी सीता को", 22),
+     ("कौन ले गया?", 22)],
+    [("^जटायु ने अंतिम", 23),
+     ("साँसों में बताया", 23),
+     ("यह ^रावण था", 23),
+     ("वह ^दक्षिण दिशा", 23),
+     ("की ओर गया है", 23)],
+    [("सुनकर ^श्रीराम की", 24),
+     ("आँखों में", 24),
+     ("^आँसू आ गए", 24)],
+    [("^जटायु ने अपना", 25),
+     ("कर्तव्य निभाया", 25)],
+    [("सीता को बचाने", 26),
+     ("के लिए ^जान दे दी", 26),
+     ("जबकि जानते थे", 26),
+     ("सामने ^रावण जैसा", 26),
+     ("योद्धा है", 26)],
+    [("और कहते हैं,", 27),
+     ("^श्रीराम ने उन्हें", 27),
+     ("पिता जैसा", 27),
+     ("^सम्मान दिया", 27)],
+    [("हमारी ^ज़िंदगी में भी", 28),
+     ("कई बार ऐसे", 28),
+     ("मौके आते हैं", 28)],
+    [("जब पता होता है", 29),
+     ("सही काम में", 29),
+     ("^नुकसान होगा", 29)],
+    [("कभी ^कमज़ोर के लिए", 30),
+     ("आवाज़ उठानी पड़ती है", 30),
+     ("कभी ^अन्याय के", 30),
+     ("सामने खड़ा होना", 30),
+     ("पड़ता है", 30)],
+    [("^जटायु सिखाते हैं—", 31),
+     ("साहस का मतलब", 31),
+     ("^जीत का भरोसा नहीं", 31)],
+    [("^सच्चा साहस तब है", 32),
+     ("जब पता हो", 32),
+     ("सामने वाला", 32),
+     ("^हमसे बहुत शक्तिशाली है", 32)],
+    [("फिर भी हम", 33),
+     ("^अन्याय के सामने", 33),
+     ("झुकने से", 33),
+     ("^इनकार कर दें", 33)],
+    [("क्योंकि ^जटायु", 34),
+     ("रावण को हरा", 34),
+     ("नहीं पाए...", 34)],
+    [("पर ^अंतिम साँस तक", 35),
+     ("सही के लिए", 35),
+     ("^खड़े रहे", 35)],
+    [("और शायद", 36),
+     ("^यही उनकी", 36),
+     ("सबसे बड़ी ^जीत थी", 36)],
+    [("जय ^श्री राम 🙏", 37),
+     ("ऐसी ही ^पौराणिक", 37),
+     ("कहानियों के लिए", 37),
+     ("^सब्सक्राइब करें", 37)],
 ]
 
-# --------------------------------------------------------------- shot timeline
-# One shot per story beat. Any shot longer than ~6s is automatically split into
-# sub-cuts on real sentence boundaries (see plan_shots) so the frame never sits
-# still for more than ~6s.
 SHOTS = [
-    (0.00,   6.03, "s01_three_arrows.jpg",         "zoomin",  0.12, 1),
-    (6.03,  10.50, "s02_barbarik_portrait.jpg",    "zoomout", 0.10, 2),
-    (10.50, 14.71, "s04_three_arrows_closeup.jpg", "panleft", 0.11, 3),
-    (14.71, 19.98, "s03_boon_shiva_mother.jpg",    "zoomin",  0.11, 4),
-    (19.98, 25.91, "s02_barbarik_portrait.jpg",    "panright",0.10, 5),
-    (25.91, 31.21, "s05_oath_under_moon.jpg",      "zoomout", 0.10, 6),
-    (31.21, 35.55, "s06_krishna_brahmin.jpg",      "zoomin",  0.12, 7),
-    (35.55, 42.86, "s07_brahmin_question.jpg",     "panleft", 0.09, 8),
-    (42.86, 44.90, "s02_barbarik_portrait.jpg",    "zoomin",  0.13, 9),
-    (44.90, 50.09, "s10_realisation.jpg",          "zoomin",  0.15, 10),
-    (50.09, 58.14, "s04_three_arrows_closeup.jpg", "panright",0.10, 11),
-    (58.14, 64.89, "s09_krishna_reveal.jpg",       "zoomout", 0.13, 12),
-    (64.89, 71.75, "s03_boon_shiva_mother.jpg",    "panleft", 0.10, 13),
-    (71.75, 83.88, "s09_krishna_reveal.jpg",       "zoomin",  0.11, 14),
-    (83.88, 91.48, "s02_barbarik_portrait.jpg",    "panleft", 0.10, 15),
-    (91.48, 97.57, "s10_realisation.jpg",          "zoomout", 0.13, 16),
-    (97.57, 104.30,"s01_three_arrows.jpg",         "zoomout", 0.12, 17),
+    (0.00,   6.20, "s01_jatayu_sky",           "zoomin",  0.12, 1),
+    (6.20,  11.80, "s02_female_crisis",        "zoomout", 0.10, 2),
+    (11.80, 19.10, "s03_ravan_abduction",      "panleft", 0.11, 3),
+    (19.10, 26.80, "s04_old_wings",            "zoomin",  0.11, 4),
+    (26.80, 34.50, "s05_confrontation",        "panright",0.10, 5),
+    (34.50, 41.20, "s06_battle_chariot",       "zoomout", 0.10, 6),
+    (41.20, 46.50, "s07_ravan_weakened",       "zoomin",  0.12, 7),
+    (46.50, 54.20, "s08_wings_cut",            "panleft", 0.09, 8),
+    (54.20, 60.80, "s09_fallen_earth",         "zoomin",  0.13, 9),
+    (60.80, 68.50, "s10_ram_lakshman_search",  "panright",0.10, 10),
+    (68.50, 78.90, "s11_ram_holds_jatayu",     "zoomout", 0.13, 11),
+    (78.90, 86.20, "s12_last_words",           "panleft", 0.10, 12),
+    (86.20, 95.30, "s13_father_honor",         "zoomin",  0.11, 13),
+    (95.30, 106.50,"s14_inner_scene",          "panleft", 0.10, 14),
+    (106.50,118.50,"s15_stand_for_weak",       "zoomout", 0.11, 15),
+    (118.50,130.80,"s16_true_courage",         "zoomin",  0.11, 16),
+    (130.80,144.80,"s17_last_breath_stand",    "panright",0.10, 17),
+    (144.80,156.30,"s18_moral_reflection",     "zoomout", 0.10, 18),
+    (156.30,170.20,"s19_biggest_victory",      "zoomin",  0.10, 19),
+    (170.20,190.75,"s20_jai_shri_ram_cta",     "panleft", 0.10, 20),
 ]
 
-# Alternate "fresh visual cuts" used when a shot must be split: (image, motion)
 SPLIT_ALTERNATES = {
-    "s01_three_arrows.jpg":         [("s01_three_arrows.jpg", "panright"),
-                                     ("s04_three_arrows_closeup.jpg", "zoomin")],
-    "s02_barbarik_portrait.jpg":    [("s02_barbarik_portrait.jpg", "panright"),
-                                     ("s10_realisation.jpg", "zoomin")],
-    "s03_boon_shiva_mother.jpg":    [("s03_boon_shiva_mother.jpg", "panright"),
-                                     ("s04_three_arrows_closeup.jpg", "zoomout")],
-    "s04_three_arrows_closeup.jpg": [("s04_three_arrows_closeup.jpg", "panright"),
-                                     ("s01_three_arrows.jpg", "zoomout")],
-    "s05_oath_under_moon.jpg":      [("s05_oath_under_moon.jpg", "panleft")],
-    "s06_krishna_brahmin.jpg":      [("s06_krishna_brahmin.jpg", "panright"),
-                                     ("s07_brahmin_question.jpg", "zoomin")],
-    "s07_brahmin_question.jpg":     [("s07_brahmin_question.jpg", "panright"),
-                                     ("s06_krishna_brahmin.jpg", "zoomout")],
-    "s08_battlefield_symmetric.jpg":[("s08_battlefield_symmetric.jpg", "panright"),
-                                     ("s08_battlefield_symmetric.jpg", "zoomin")],
-    "s09_krishna_reveal.jpg":       [("s09_krishna_reveal.jpg", "panright"),
-                                     ("s10_realisation.jpg", "zoomout")],
-    "s10_realisation.jpg":          [("s10_realisation.jpg", "panleft"),
-                                     ("s02_barbarik_portrait.jpg", "zoomout")],
+    "s01_jatayu_sky":          [("s01_jatayu_sky", "panright"), ("s04_old_wings", "zoomin")],
+    "s02_female_crisis":       [("s02_female_crisis", "panright"), ("s01_jatayu_sky", "zoomout")],
+    "s03_ravan_abduction":     [("s03_ravan_abduction", "panright"), ("s05_confrontation", "zoomin")],
+    "s04_old_wings":           [("s04_old_wings", "panright"), ("s01_jatayu_sky", "zoomout")],
+    "s05_confrontation":       [("s05_confrontation", "panleft"), ("s06_battle_chariot", "zoomin")],
+    "s06_battle_chariot":      [("s06_battle_chariot", "panright"), ("s07_ravan_weakened", "zoomout")],
+    "s07_ravan_weakened":      [("s07_ravan_weakened", "panright"), ("s06_battle_chariot", "zoomin")],
+    "s08_wings_cut":           [("s08_wings_cut", "panright"), ("s09_fallen_earth", "zoomout")],
+    "s09_fallen_earth":        [("s09_fallen_earth", "panleft"), ("s11_ram_holds_jatayu", "zoomin")],
+    "s10_ram_lakshman_search": [("s10_ram_lakshman_search", "panright"), ("s11_ram_holds_jatayu", "zoomout")],
+    "s11_ram_holds_jatayu":    [("s11_ram_holds_jatayu", "panleft"), ("s12_last_words", "zoomin")],
+    "s12_last_words":          [("s12_last_words", "panright"), ("s13_father_honor", "zoomout")],
+    "s13_father_honor":        [("s13_father_honor", "panleft"), ("s12_last_words", "zoomin")],
+    "s14_inner_scene":         [("s14_inner_scene", "panright"), ("s15_stand_for_weak", "zoomout")],
+    "s15_stand_for_weak":      [("s15_stand_for_weak", "panleft"), ("s16_true_courage", "zoomin")],
+    "s16_true_courage":        [("s16_true_courage", "panright"), ("s17_last_breath_stand", "zoomout")],
+    "s17_last_breath_stand":   [("s17_last_breath_stand", "panleft"), ("s19_biggest_victory", "zoomin")],
+    "s18_moral_reflection":    [("s18_moral_reflection", "panright"), ("s19_biggest_victory", "zoomout")],
+    "s19_biggest_victory":     [("s19_biggest_victory", "panleft"), ("s20_jai_shri_ram_cta", "zoomout")],
+    "s20_jai_shri_ram_cta":    [("s20_jai_shri_ram_cta", "panright"), ("s19_biggest_victory", "zoomin")],
 }
 
-BRAND = "श्याम"
-SUBTITLE = "हारे का सहारा"
+BRAND = "जटायु"
+SUBTITLE = "सच्चे साहस की कथा"
 
 CTA_LINES = [("ऐसी ही ^पौराणिक कहानियों", (255, 255, 255)),
              ("के लिए", (255, 255, 255)),
