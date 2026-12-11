@@ -250,12 +250,35 @@ def shaped_block(face: Face, lines: list[str], spans_fn, gap: float,
     return alpha, rgb
 
 
-def subtitle_chunks(text: str, face: Face, max_chars=74, max_lines=2,
-                    max_w=930):
-    """Split narration into subtitle cues (sentence-balanced, wrap-aware)."""
+def spoken_len(text: str) -> int:
+    """Rough syllable/character weight used to time cues to the voiceover.
+
+    Danda/ellipsis/punctuation are silent and count for nothing, and the long
+    'ा ी ो...' matras speak about as long as a consonant, so plain char count
+    is a decent proxy once punctuation is removed.
+    """
+    import unicodedata
+
+    return sum(1 for ch in text
+               if not ch.isspace()
+               and unicodedata.category(ch)[0] not in ("P", "Z"))
+
+
+def subtitle_cues(text: str, face: Face, total_dur: float, max_chars=40,
+                  max_lines=3, max_w=930, max_hold=4.6, min_hold=1.2):
+    """Split narration into subtitle cues and time them inside the scene.
+
+    Returns [(start, end, text)]. Cue durations are proportional to their
+    spoken weight (not raw length, so trailing '।' fragments don't stretch),
+    with a short hold on very short cues and a cap on long ones (the slack is
+    redistributed) so text never sits on screen after the line is spoken.
+    """
     text = text.replace("^", "")
-    parts = re.split(r"(?<=[।\.\…])\s+", text)
+    # Sentence-ish pieces: split after danda / period / ellipsis, keeping them.
+    parts = re.split(r"(?<=[।\.\…])(?=\s|$)", text)
     parts = [p.strip() for p in parts if p.strip()]
+
+    # Greedily group short sentences into <= max_chars cues.
     merged, cur = [], ""
     for p in parts:
         cand = (cur + " " + p).strip()
@@ -267,18 +290,16 @@ def subtitle_chunks(text: str, face: Face, max_chars=74, max_lines=2,
     if cur:
         merged.append(cur)
 
-    # split over-long cues at word boundaries so they wrap to <= max_lines
-    cues = []
+    # Split over-long cues at word boundaries so they wrap to <= max_lines.
+    cues, overflow = [], []
     for c in merged:
         while True:
             lines = wrap_face(face, c, max_w)
             if len(lines) <= max_lines:
                 cues.append(c)
                 break
-            # binary search the longest word-prefix that fits max_lines
             words = c.split()
-            lo, hi = 1, len(words) - 1
-            best = 1
+            lo, hi, best = 1, len(words) - 1, 1
             while lo <= hi:
                 mid = (lo + hi) // 2
                 if len(wrap_face(face, " ".join(words[:mid]), max_w)) <= max_lines:
@@ -289,7 +310,60 @@ def subtitle_chunks(text: str, face: Face, max_chars=74, max_lines=2,
             c = " ".join(words[best:])
             if not c:
                 break
-    return [c for c in cues if c]
+
+    # Merge punctuation-only / very short fragments into the previous cue.
+    cleaned = []
+    for c in cues:
+        if cleaned and spoken_len(c) < 10:
+            cleaned[-1] = (cleaned[-1] + " " + c).strip()
+        else:
+            cleaned.append(c)
+    cues = cleaned
+
+    # Allocate the scene time by spoken weight; a minimum weight keeps tiny
+    # cues (=~0.8 s once scaled) from flashing, and max_hold caps long ones.
+    weights = [max(spoken_len(c), 10) for c in cues]
+    floor_d = ((total_dur / float(sum(weights))) * 10) if total_dur else 0.0
+    floor_d = min(min_hold, max(floor_d, 0.0))
+    durs = [max(floor_d, total_dur * w / float(sum(weights))) for w in weights]
+    # if the floor inflated the total, trim the longest cues first
+    excess = sum(durs) - total_dur
+    if excess > 0:
+        order = sorted(range(len(durs)), key=lambda i: durs[i], reverse=True)
+        for i in order:
+            if excess <= 0:
+                break
+            room = durs[i] - floor_d
+            cut = min(excess, max(room, 0.0))
+            durs[i] -= cut
+            excess -= cut
+    durs = [min(d, max_hold) for d in durs]
+    # spread any remaining slack (capped cues) back over cues with headroom
+    for _ in range(60):
+        diff = total_dur - sum(durs)
+        if abs(diff) < 0.02:
+            break
+        elif diff > 0:
+            room = [max(0.0, max_hold - d) for d in durs]
+            rs = sum(room)
+            if rs <= 1e-6:
+                break
+            durs = [d + diff * r / rs for d, r in zip(durs, room)]
+        else:
+            room = [max(0.0, d - floor_d) for d in durs]
+            rs = sum(room)
+            if rs <= 1e-6:
+                break
+            durs = [d - (-diff) * r / rs for d, r in zip(durs, room)]
+
+    out, t = [], 0.0
+    for c, d in zip(cues, durs):
+        out.append((t, t + d, c))
+        t += d
+    if out:
+        s0, _e0, t0 = out[-1]
+        out[-1] = (s0, total_dur, t0)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -332,21 +406,15 @@ class Renderer:
         self.plate_font = ImageFont.truetype(F_SMALL, 26)
         self.plate_sub_font = ImageFont.truetype(F_TITLE, 30)
 
-        # Subtitle cues per scene with local times.
+        # Subtitle cues per scene, timed proportionally to the spoken text.
         self.cues = []
         for i, s in enumerate(T.SCENES):
-            chunks = subtitle_chunks(s["text"], self.sub_font)
-            cw = [len(c) for c in chunks]
-            cs = sum(cw) or 1
-            subs, a = [], 0.0
-            for c, w in zip(chunks, cw):
-                d = self.scene_durations[i] * w / cs
-                subs.append((a, a + d, c))
-                a += d
+            subs = subtitle_cues(s["text"], self.sub_font,
+                                 self.scene_durations[i])
             # pre-shape / pre-wrap so the hot loop is only compositing
             prepped = []
             for st, en, txt in subs:
-                lines = wrap_face(self.sub_font, txt, 930)
+                lines = wrap_face(self.sub_font, txt, 920)
                 alpha, rgb = shaped_block(
                     self.sub_font, lines,
                     lambda t: spans_for(t, CREAM, SAFFRON), 12,
@@ -611,8 +679,8 @@ def main():
 
     if args.preview:
         os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
-        times = [1.5, 6.0, 14.0, 30.0, 45.0, 60.0, 75.0, 90.0, 105.0,
-                 118.0, 124.5, 128.2]
+        times = [1.5, 6.0, 14.0, 30.0, 39.0, 45.0, 52.0, 61.0, 66.0, 75.0,
+                 86.0, 92.0, 100.0, 106.0, 115.0, 120.0, 124.5, 128.2]
         for tt in times:
             fi = min(int(tt * FPS), r.total_frames - 1)
             img = r.frame(fi)

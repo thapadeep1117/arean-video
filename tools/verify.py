@@ -64,6 +64,15 @@ def main() -> int:
     lra = loudness(video)
     size = os.path.getsize(video)
 
+    # last frame must not be black (the fades/outro should still be visible)
+    tail = run(["-sseof", "-0.4", "-i", video, "-frames:v", "1",
+                "-vf", "scale=8:8,format=gray", "-f", "rawvideo", "-"])
+    import numpy as _np
+    raw = tail.stdout
+    if isinstance(raw, str):
+        raw = raw.encode("latin1")
+    tail_luma = float(_np.frombuffer(raw, _np.uint8).mean()) if raw else 0.0
+
     checks = [
         ("duration matches narration (±0.15 s)",
          abs((info["duration"] or 0) - expected) <= 0.15,
@@ -81,6 +90,8 @@ def main() -> int:
          and abs(lra["I"] + 14) <= 1.5, f'I={lra["I"]} LUFS'),
         ("true peak ≤ -1.0 dBTP", lra["peak"] is not None
          and lra["peak"] <= -1.0, f'peak={lra["peak"]} dBTP'),
+        ("last frame not black (outro present)", tail_luma > 8.0,
+         f"mean luma {tail_luma:.1f}/255"),
     ]
 
     print(f"file: {video}")
