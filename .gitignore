@@ -1,7 +1,0 @@
-build/
-__pycache__/
-*.pyc
-.cache/
-
-# NOTE: the rendered MP4 is committed deliberately so it can be downloaded
-# straight from the PR. Rebuild from source any time with ./build.sh
